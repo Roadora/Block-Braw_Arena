@@ -4,52 +4,131 @@
 <meta charset="UTF-8">
 <title>Block Brawl Arena</title>
 <style>
-body{
-  margin:0;
-  background:#222;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  height:100vh;
-}
-canvas{
-  background:#4caf50;
-  border:4px solid white;
-}
+body{margin:0;background:#202124;display:flex;justify-content:center;align-items:center;height:100vh;font-family:Arial;color:white}
+canvas{background:#42b84f;border:4px solid white}
 </style>
 </head>
 <body>
-
 <canvas id="game" width="800" height="500"></canvas>
 
 <script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
 
-let player = {
-  x:100,
-  y:100,
-  size:30
-};
+let player={x:100,y:100,size:30,hp:100};
+let enemy={x:600,y:300,size:32,hp:100,alive:true};
+let bullets=[];
+let score=0;
+let keys={};
+let mouse={x:0,y:0};
 
-document.addEventListener("keydown",(e)=>{
-  if(e.key==="w") player.y-=10;
-  if(e.key==="s") player.y+=10;
-  if(e.key==="a") player.x-=10;
-  if(e.key==="d") player.x+=10;
+document.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+canvas.addEventListener("mousemove",e=>{
+  const r=canvas.getBoundingClientRect();
+  mouse.x=e.clientX-r.left;
+  mouse.y=e.clientY-r.top;
 });
+
+canvas.addEventListener("click",()=>{
+  const angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+  bullets.push({
+    x:player.x+player.size/2,
+    y:player.y+player.size/2,
+    vx:Math.cos(angle)*8,
+    vy:Math.sin(angle)*8
+  });
+});
+
+function update(){
+  if(keys["w"]) player.y-=4;
+  if(keys["s"]) player.y+=4;
+  if(keys["a"]) player.x-=4;
+  if(keys["d"]) player.x+=4;
+
+  player.x=Math.max(0,Math.min(canvas.width-player.size,player.x));
+  player.y=Math.max(0,Math.min(canvas.height-player.size,player.y));
+
+  bullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy;});
+  bullets=bullets.filter(b=>b.x>0&&b.x<800&&b.y>0&&b.y<500);
+
+  if(enemy.alive){
+    let dx=player.x-enemy.x;
+    let dy=player.y-enemy.y;
+    let d=Math.sqrt(dx*dx+dy*dy);
+    if(d>0){
+      enemy.x+=dx/d*1.2;
+      enemy.y+=dy/d*1.2;
+    }
+
+    bullets.forEach(b=>{
+      if(b.x>enemy.x&&b.x<enemy.x+enemy.size&&b.y>enemy.y&&b.y<enemy.y+enemy.size){
+        enemy.hp-=25;
+        b.x=-999;
+        if(enemy.hp<=0){
+          enemy.alive=false;
+          score++;
+        }
+      }
+    });
+
+    if(Math.abs(player.x-enemy.x)<30&&Math.abs(player.y-enemy.y)<30){
+      player.hp-=0.3;
+    }
+  }
+}
 
 function draw(){
   ctx.clearRect(0,0,800,500);
 
-  ctx.fillStyle="blue";
+  ctx.fillStyle="#2f9e44";
+  ctx.fillRect(0,0,800,500);
+
+  ctx.fillStyle="#2563eb";
   ctx.fillRect(player.x,player.y,player.size,player.size);
 
-  requestAnimationFrame(draw);
+  ctx.fillStyle="white";
+  ctx.fillText("HP: "+Math.round(player.hp),20,25);
+  ctx.fillText("Score: "+score,20,45);
+
+  if(enemy.alive){
+    ctx.fillStyle="#ef4444";
+    ctx.fillRect(enemy.x,enemy.y,enemy.size,enemy.size);
+
+    ctx.fillStyle="black";
+    ctx.fillRect(enemy.x,enemy.y-12,enemy.size,6);
+    ctx.fillStyle="lime";
+    ctx.fillRect(enemy.x,enemy.y-12,enemy.size*(enemy.hp/100),6);
+  }else{
+    ctx.fillStyle="white";
+    ctx.font="26px Arial";
+    ctx.fillText("VICTORY!",340,250);
+  }
+
+  ctx.fillStyle="yellow";
+  bullets.forEach(b=>{
+    ctx.beginPath();
+    ctx.arc(b.x,b.y,5,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  if(player.hp<=0){
+    ctx.fillStyle="rgba(0,0,0,0.7)";
+    ctx.fillRect(0,0,800,500);
+    ctx.fillStyle="white";
+    ctx.font="32px Arial";
+    ctx.fillText("GAME OVER",310,250);
+  }
 }
 
-draw();
-</script>
+function loop(){
+  if(player.hp>0) update();
+  draw();
+  requestAnimationFrame(loop);
+}
 
+loop();
+</script>
 </body>
 </html>
